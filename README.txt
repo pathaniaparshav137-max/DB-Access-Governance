@@ -1,21 +1,28 @@
-DB ACCESS GOVERNANCE SYSTEM - FOLDER STRUCTURE
-==============================================
+DB ACCESS GOVERNANCE SYSTEM
+===========================
+
+PROJECT FOLDER STRUCTURE
+-----------------------
+
 DB_Access_Governance/
- |- app.py               Flask app (all routes)
- |- Database.py          MySQL connection (edit password here if needed)
- |- setup_database.py    Creates tables + demo data + default admin
- |- create_admin.py      Optional: add another admin
- |- requirements.txt     flask, mysql-connector-python
- |- START_PROJECT.bat    Double-click to run everything
+ |- app.py               Flask application (all routes)
+ |- Database.py          MySQL database connection
+ |- setup_database.py    Creates database tables and demo data
+ |- create_admin.py      Script to create another administrator
+ |- requirements.txt     Required Python packages
+ |- START_PROJECT.bat    Batch file to start the project
  |- templates/
- |    |- login.html
- |    |- dashboard.html
+ |    |- login.html      Login page
+ |    |- dashboard.html  Dashboard page
  |- static/
       |- style.css       Login page styling
       |- dash.css        Dashboard styling
 
 HOW TO RUN
-1. Start MySQL; make sure database "db_access_governance" exists
-   (CREATE DATABASE db_access_governance;)
-2. Double-click START_PROJECT.bat
+----------
 
+1. Start MySQL Server.
+2. Make sure the database "db_access_governance" exists.
+3. Run START_PROJECT.bat.
+4. Open the application in your browser.
+5. Log in using your configured administrator credentials.
