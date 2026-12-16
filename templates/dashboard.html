@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DBGUARD | {{ page|capitalize }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='dash.css') }}?v=2">
+</head>
+<body>
+<div class="bg-grid"></div><div class="orb o1"></div><div class="orb o2"></div>
+{% set nav = [('dashboard','Overview','◈'),('requests','Access Requests','⇄'),('grants','Access Grants','◇'),('users','Users','☻'),('databases','Databases','▣'),('risks','Security Risks','⚠'),('audit','Audit Logs','≡')] %}
+{% set titles = {'dashboard':'Security Overview','requests':'Access Requests','grants':'Access Grants','users':'User Directory','databases':'Database Registry','risks':'Security Risks','audit':'Audit Logs'} %}
+<aside class="side">
+  <div class="brand"><div class="logo">D</div><div><b>DB<span>GUARD</span></b><small>ACCESS GOVERNANCE</small></div></div>
+  <p class="sec">NAVIGATION</p>
+  <nav>{% for k,l,i in nav %}<a href="/{{k}}" class="{{ 'on' if page==k }}"><i>{{i}}</i>{{l}}{% if k=='requests' and pending_count %}<em>{{ pending_count }}</em>{% endif %}</a>{% endfor %}</nav>
+  <div class="sys"><p>SYSTEM STATUS</p><div><i></i>MySQL Connected</div><div><i></i>Audit Logging On</div><div><i></i>Session Secured</div></div>
+  <div class="me"><div class="av">{{ username[0]|upper }}</div><div><b>{{ username }}</b><small>Administrator</small></div><a href="/logout" title="Logout">⏻</a></div>
+</aside>
+<main>
+  <header class="head">
+    <div><p class="crumb">DBGUARD / {{ page|upper }}</p><h1>{{ titles[page] }}</h1></div>
+    <div class="tools">
+      <input id="search" class="search" placeholder="⌕  Search records...  ( / )">
+      <a href="/requests" class="bell" title="Pending requests">🔔{% if pending_count %}<em>{{ pending_count }}</em>{% endif %}</a>
+      <div class="clock"><b id="clock">--:--:--</b><small>{{ now }}</small></div>
+    </div>
+  </header>
+  {% with m = get_flashed_messages(with_categories=true) %}{% for c,t in m %}<div class="toast">✓ {{ t }}</div>{% endfor %}{% endwith %}
+
+{% macro badge(v) %}<span class="b {{ v|lower }}">{{ v }}</span>{% endmacro %}
+{% macro act(url, label, cls='') %}<form method="post" action="{{url}}" class="inl"><button class="btn sm {{cls}}">{{label}}</button></form>{% endmacro %}
+{% macro chips(items) %}<div class="chips">{% for i in items %}<button class="chip {{ 'on' if loop.first }}" data-f="{{i|lower}}">{{i}}</button>{% endfor %}</div>{% endmacro %}
+{% macro bar(label, n, tot, cls='') %}<div class="hb"><span>{{label}}</span><div><i class="{{cls}}" style="width:{{ (n*100/tot)|round if tot else 0 }}%"></i></div><b>{{n}}</b></div>{% endmacro %}
+
+{% if page=='dashboard' %}
+  {% set ap=st.get('Approved',0) %}{% set pe=st.get('Pending',0) %}{% set rj=st.get('Rejected',0) %}{% set tot=(ap+pe+rj) or 1 %}
+  {% set p1=ap*100/tot %}{% set p2=p1+pe*100/tot %}
+  <section class="hero">
+    <div><p class="tag">● LIVE GOVERNANCE CONSOLE</p><h2>Welcome back, <span>{{ username }}</span></h2>
+    <p>You have <b>{{ s.pending }}</b> request(s) awaiting approval and <b>{{ s.risks }}</b> open security risk(s).</p>
+    <div class="hero-btn"><a href="/requests" class="btn">Review Requests →</a><a href="/risks" class="btn ghost">View Risks</a></div></div>
+    <div class="ring" style="background:conic-gradient({{ '#23e6a4' if score>=70 else '#ffc857' if score>=40 else '#ff5a6e' }} {{score}}%, #1a2a40 0)"><div><b data-n="{{score}}">{{score}}</b><small>SECURITY SCORE</small></div></div>
+  </section>
+  <section class="cards">
+    {% for l,v,ic,c in [('Total Users',s.users,'☻',''),('Databases',s.dbs,'▣',''),('Pending Requests',s.pending,'⇄','warn'),('Active Grants',s.grants,'◇','good'),('Open Risks',s.risks,'⚠','bad')] %}
+    <div class="card {{c}}"><span class="ci">{{ic}}</span><p>{{l}}</p><h2 data-n="{{v}}">{{v}}</h2><svg viewBox="0 0 100 24" class="spark"><polyline points="0,18 15,14 30,17 45,9 60,12 75,5 100,8"/></svg></div>{% endfor %}
+  </section>
+  <section class="three">
+    <div class="panel"><div class="ph"><h3>Request Status</h3></div>
+      <div class="donut-wrap"><div class="donut" style="background:conic-gradient(#23e6a4 0 {{p1}}%, #ffc857 {{p1}}% {{p2}}%, #ff5a6e {{p2}}% 100%)"><div><b>{{ ap+pe+rj }}</b><small>TOTAL</small></div></div>
+      <ul class="legend"><li><i style="background:#23e6a4"></i>Approved <b>{{ap}}</b></li><li><i style="background:#ffc857"></i>Pending <b>{{pe}}</b></li><li><i style="background:#ff5a6e"></i>Rejected <b>{{rj}}</b></li></ul></div></div>
+    <div class="panel pad"><div class="ph"><h3>Access Levels</h3></div>
+      {% set lt=(lv.get('READ',0)+lv.get('WRITE',0)+lv.get('ALL',0)) %}
+      {{ bar('READ',lv.get('READ',0),lt,'g') }}{{ bar('WRITE',lv.get('WRITE',0),lt,'y') }}{{ bar('ALL',lv.get('ALL',0),lt,'r') }}
+      <div class="ph"><h3>Open Risks by Severity</h3></div>
+      {% set rt=(sv.get('Critical',0)+sv.get('High',0)+sv.get('Medium',0)+sv.get('Low',0)) %}
+      {{ bar('Critical',sv.get('Critical',0),rt,'r') }}{{ bar('High',sv.get('High',0),rt,'o') }}{{ bar('Medium',sv.get('Medium',0),rt,'y') }}</div>
+    <div class="panel pad"><div class="ph"><h3>Most Accessed Databases</h3></div>
+      {% for t in top %}<div class="dbrow"><span class="dbi">▣</span><div><b>{{t.db_name}}</b><small>{{ badge(t.sensitivity) }}</small></div><em>{{t.n}} grants</em></div>{% else %}<p class="empty">No active grants</p>{% endfor %}</div>
+  </section>
+  <section class="two">
+    <div class="panel"><div class="ph"><h3>Pending Approvals</h3><a href="/requests">View all →</a></div>
+    <table><tr><th>User</th><th>Database</th><th>Level</th><th>Duration</th><th></th></tr>
+    {% for r in pend %}<tr><td><b>{{ r.full_name }}</b></td><td>{{ r.db_name }}</td><td>{{ badge(r.access_level) }}</td><td>{{ (r.duration_days~'d') if r.duration_days else 'Permanent' }}</td>
+    <td class="ac">{{ act('/requests/%d/approve'%r.id,'✓ Approve','ok') }}{{ act('/requests/%d/reject'%r.id,'✕ Reject','no') }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">All clear — no pending requests</td></tr>{% endfor %}</table></div>
+    <div class="panel term"><div class="ph"><h3><span class="dots"><i></i><i></i><i></i></span> live_audit.log</h3><a href="/audit">open →</a></div>
+    <ul class="feed">{% for a in recent %}<li><small>[{{ a.created_at }}]</small> <b>{{ a.action }}</b> <span>{{ a.details }}</span></li>{% endfor %}<li class="cur">$ <i></i></li></ul></div>
+  </section>
+
+{% elif page=='requests' %}
+  <details class="panel form"><summary class="btn">+ New Access Request</summary>
+  <form method="post" class="grid">
+    <label>User<select name="user_id">{% for u in users %}<option value="{{u.id}}">{{u.full_name}}</option>{% endfor %}</select></label>
+    <label>Database<select name="database_id">{% for d in dbs %}<option value="{{d.id}}">{{d.db_name}}</option>{% endfor %}</select></label>
+    <label>Access Level<select name="access_level"><option>READ</option><option>WRITE</option><option>ALL</option></select></label>
+    <label>Duration (days, 0 = permanent)<input type="number" name="duration_days" value="7" min="0"></label>
+    <label class="full">Reason<input name="reason" required placeholder="Why is access needed?"></label>
+    <button class="btn full">Submit Request</button></form></details>
+  {{ chips(['All','Pending','Approved','Rejected']) }}
+  <div class="panel"><table><tr><th>#</th><th>User</th><th>Database</th><th>Level</th><th>Duration</th><th>Reason</th><th>Status</th><th>Action</th></tr>
+  {% for r in rows %}<tr data-s="{{r.status|lower}}"><td>{{r.id}}</td><td><b>{{r.full_name}}</b></td><td>{{r.db_name}} {{ badge(r.sensitivity) }}</td><td>{{ badge(r.access_level) }}</td>
+  <td>{{ (r.duration_days~' days') if r.duration_days else 'Permanent' }}</td><td>{{r.reason}}</td><td>{{ badge(r.status) }}</td>
+  <td class="ac">{% if r.status=='Pending' %}{{ act('/requests/%d/approve'%r.id,'✓ Approve','ok') }}{{ act('/requests/%d/reject'%r.id,'✕ Reject','no') }}{% else %}—{% endif %}</td></tr>{% endfor %}</table></div>
+
+{% elif page=='grants' %}
+  <div class="bar">{{ act('/grants/expire','⟳ Run Expiry Check') }}</div>
+  {{ chips(['All','Active','Revoked','Expired']) }}
+  <div class="panel"><table><tr><th>#</th><th>User</th><th>Database</th><th>Level</th><th>Granted</th><th>Expires</th><th>Status</th><th></th></tr>
+  {% for g in rows %}<tr data-s="{{g.status|lower}}"><td>{{g.id}}</td><td><b>{{g.full_name}}</b></td><td>{{g.db_name}}</td><td>{{ badge(g.access_level) }}</td><td>{{g.granted_at}}</td>
+  <td>{{ g.expires_at or 'Never' }}</td><td>{{ badge(g.status) }}</td><td>{% if g.status=='Active' %}{{ act('/grants/%d/revoke'%g.id,'Revoke','no') }}{% endif %}</td></tr>{% endfor %}</table></div>
+
+{% elif page=='users' %}
+  <details class="panel form"><summary class="btn">+ Add User</summary>
+  <form method="post" class="grid"><label>Full name<input name="full_name" required></label><label>Email<input type="email" name="email" required></label>
+  <label>Department<input name="department" required></label><label>Role<input name="role" required></label><button class="btn full">Save User</button></form></details>
+  <div class="panel"><table><tr><th>#</th><th>Name</th><th>Email</th><th>Department</th><th>Role</th><th>Status</th><th></th></tr>
+  {% for u in rows %}<tr><td>{{u.id}}</td><td><span class="av sm">{{u.full_name[0]}}</span> <b>{{u.full_name}}</b></td><td>{{u.email}}</td><td>{{u.department}}</td><td>{{u.role}}</td><td>{{ badge(u.status) }}</td>
+  <td>{{ act('/users/%d/toggle'%u.id, 'Deactivate' if u.status=='Active' else 'Activate') }}</td></tr>{% endfor %}</table></div>
+
+{% elif page=='databases' %}
+  <details class="panel form"><summary class="btn">+ Register Database</summary>
+  <form method="post" class="grid"><label>Database name<input name="db_name" required></label>
+  <label>Engine<select name="engine"><option>MySQL</option><option>PostgreSQL</option><option>MongoDB</option><option>Oracle</option></select></label>
+  <label>Owner<input name="owner" required></label>
+  <label>Sensitivity<select name="sensitivity"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></label>
+  <button class="btn full">Save Database</button></form></details>
+  <div class="panel"><table><tr><th>#</th><th>Database</th><th>Engine</th><th>Owner</th><th>Sensitivity</th></tr>
+  {% for d in rows %}<tr><td>{{d.id}}</td><td><b>▣ {{d.db_name}}</b></td><td>{{d.engine}}</td><td>{{d.owner}}</td><td>{{ badge(d.sensitivity) }}</td></tr>{% endfor %}</table></div>
+
+{% elif page=='risks' %}
+  {{ chips(['All','Open','Resolved']) }}
+  <div class="panel"><table><tr><th>#</th><th>User</th><th>Database</th><th>Description</th><th>Severity</th><th>Status</th><th></th></tr>
+  {% for k in rows %}<tr data-s="{{k.status|lower}}"><td>{{k.id}}</td><td><b>{{k.full_name}}</b></td><td>{{k.db_name}}</td><td>{{k.description}}</td><td>{{ badge(k.severity) }}</td><td>{{ badge(k.status) }}</td>
+  <td>{% if k.status=='Open' %}{{ act('/risks/%d/resolve'%k.id,'✓ Resolve','ok') }}{% endif %}</td></tr>{% endfor %}</table></div>
+
+{% elif page=='audit' %}
+  <div class="panel term"><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Details</th></tr>
+  {% for a in rows %}<tr><td class="mono">{{a.created_at}}</td><td>{{a.actor}}</td><td><b class="mono cy">{{a.action}}</b></td><td>{{a.details}}</td></tr>{% endfor %}</table></div>
+{% endif %}
+<footer class="foot">DBGUARD · Database Access Governance System · UI v2</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+setInterval(()=>$('#clock').textContent=new Date().toLocaleTimeString(),1000);
+$('#clock').textContent=new Date().toLocaleTimeString();
+$('#search').addEventListener('input',e=>{const v=e.target.value.toLowerCase();$$('main table tr').forEach((r,i)=>{if(i)r.style.display=r.textContent.toLowerCase().includes(v)?'':'none'})});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#search').focus()}});
+$$('.chip').forEach(c=>c.onclick=()=>{$$('.chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');const f=c.dataset.f;$$('tr[data-s]').forEach(r=>r.style.display=(f==='all'||r.dataset.s===f)?'':'none')});
+$$('[data-n]').forEach(el=>{const t=+el.dataset.n;let n=0;const st=Math.max(1,Math.ceil(t/25));const id=setInterval(()=>{n=Math.min(t,n+st);el.textContent=n;if(n>=t)clearInterval(id)},30)});
+setTimeout(()=>$$('.toast').forEach(t=>t.classList.add('hide')),3500);
+</script>
+</body></html>
