@@ -18,4 +18,4 @@ HOW TO RUN
 1. Start MySQL; make sure database "db_access_governance" exists
    (CREATE DATABASE db_access_governance;)
 2. Double-click START_PROJECT.bat
-3. Login:  admin / admin123
+
